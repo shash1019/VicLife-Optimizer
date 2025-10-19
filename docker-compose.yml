@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16
+    container_name: viclife-db
+    environment:
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_USER: postgres
+      POSTGRES_DB: viclife
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./services/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d viclife"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./services/api
+    container_name: viclife-api
+    environment:
+      PORT: 8080
+      # Later: DB connection string here
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./services/api/src:/app/src
+      - ./services/api/tsconfig.json:/app/tsconfig.json
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./services/frontend
+    container_name: viclife-frontend
+    environment:
+      VITE_API_URL: http://localhost:8080
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./services/frontend/src:/app/src
+      - ./services/frontend/index.html:/app/index.html
+      - ./services/frontend/vite.config.ts:/app/vite.config.ts
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
